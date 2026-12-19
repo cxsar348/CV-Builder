@@ -26,4 +26,17 @@ describe('DOCX export structure', () => {
     expect(extracted.value).toContain('March 2022 – Present')
     expect(extracted.value).toContain('Automated 12 recurring reports')
   })
+
+  it('keeps DOCX single-column and inline when both photo and corner QR image are included', async () => {
+    const tinyJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
+    const blob = await createResumeDocx(createSampleResume(), tinyJpeg, tinyJpeg, 'right')
+    const buffer = Buffer.from(await blob.arrayBuffer())
+    const archive = await JSZip.loadAsync(buffer)
+    const documentXml = await archive.file('word/document.xml')?.async('string')
+    expect(documentXml).toBeDefined()
+    expect(documentXml).not.toMatch(/<w:tbl(?:\s|>)/u)
+    expect(documentXml).not.toMatch(/<w:txbxContent(?:\s|>)/u)
+    expect(documentXml).not.toMatch(/<w:framePr(?:\s|>)/u)
+    expect(documentXml).not.toMatch(/<wp:anchor(?:\s|>)/u)
+  })
 })

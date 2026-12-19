@@ -1,13 +1,10 @@
 # Clearline — ATS-friendly CV Builder
 
-A privacy-first CV editor that runs entirely in your browser. Clearline keeps your resume on
-your own device, previews it as a real PDF, checks it against applicant-tracking-system (ATS)
-rules, and exports native-text **PDF**, **DOCX**, and **JSON** files.
+A privacy-first, 100% client-side CV editor built with a Nothing OS-inspired dark/light interface. Clearline keeps your resume on your own device, previews it as a real PDF, checks it against applicant-tracking-system (ATS) rules, and exports native-text **PDF**, **DOCX**, **Markdown**, **HTML**, and **JSON** files.
 
-No account. No server-side storage. No telemetry.
+No account. No server-side storage. No remote fonts or telemetry.
 
-> **Status: `v0.1.0` — working editor, not a preview.** Editing, autosave, ATS checks, and all
-> three exports are implemented and covered by tests. See [What is and is not built](#what-is-and-is-not-built).
+> **Status: `v0.1.0` — working editor, not a preview.** Editing, 34 templates, drag-and-drop section/entry/bullet reordering, multi-profile management, offline QR & photo support, PDF/DOCX/JSON/text import, ATS checks, and all exports are implemented and covered by 53 automated tests. See [What is and is not built](#what-is-and-is-not-built).
 
 ---
 
@@ -22,29 +19,18 @@ would trip a parser — before you send the file.
 
 **Editor**
 
-- Structured sections: summary, work experience, education, skills, certifications, projects,
-  languages, volunteer experience, awards — plus custom categories.
-- Reorder sections, add or remove entries, and add impact bullets per role.
-- Undo and redo across edits; autosave to IndexedDB (`cv-builder-resume-v1`).
-- Start from a blank CV or a sample profile.
-- Bilingual UI and CV output (English / Spanish), including section headings and date formats.
-- Optional portrait photo: cropped and recompressed **locally**, stored as a Blob
-  (`cv-builder-profile-photo-v1`), and **excluded from the ATS PDF/DOCX exports**. Secondary
-  "photo" versions are available for printing or sending directly.
+- **Nothing OS dark & light themes** with OLED pure black default, dot-matrix preview stage, and Signal Red active/urgent highlights.
+- **Structured sections**: summary, work experience, education, skills, certifications, projects, languages, volunteer experience, awards — plus custom sections with live-updating sidebar titles.
+- **Inline section renaming**: edit the title of any built-in or custom section directly in the editor header, reflected across the sidebar and all exports.
+- **Drag-and-drop reordering**: drag sections directly in the sidebar, reorder entries and impact bullets, or duplicate entries in one click.
+- **Multi-profile & version snapshots**: manage multiple tailored CV profiles locally in IndexedDB, plus automatic and manual version snapshots with one-click restore.
+- **Productivity tools**: live CV readiness progress bar, bilingual action-verb quick-insert, one-click text polisher, preview zoom (`75%–150%`), direct PDF printing, plain-text copy, and a `Ctrl/Cmd + K` command palette.
+- **Full bilingual UI & CV output** (English / Spanish), including section headings, date formats (`March 2022`, `Mar 2022`, `03/2022`), and font size scaling.
+- **Optional top-left photo & offline QR code**: cropped and processed **locally**, placed inline beside your title in visual exports (with top-right or top-left corner QR placement), and **excluded from ATS PDF/DOCX exports**.
 
 **Templates**
 
-Four single-column templates, each a different information hierarchy:
-
-| Template | Emphasis |
-|---|---|
-| `professional` | Balanced, conventional layout |
-| `modern-minimal` | Tight typography, restrained spacing |
-| `executive` | Seniority and achievements first |
-| `technical-ats` | Maximum parser safety, minimal styling |
-
-Accent colour is configurable; light colours are darkened automatically to keep printed
-headings readable.
+**34 single-column ATS-safe templates** across 8 categories (`Executive`, `Modern`, `Professional`, `ATS-first`, `Academic`, `Technical`, `Creative`, `Entry-Level`) and 10 recommended section structures, each with distinct typography, margins, header rules, date placements, and curated section titles. Accent colour is configurable; light colours are darkened automatically to keep printed headings readable.
 
 **ATS checks** — 31 documented rules across layout, formatting, contact data, keyword usage,
 density, bullet quality, and per-category review. Two kinds, deliberately separated:
@@ -58,18 +44,17 @@ You can clean unsupported symbols with one click.
 
 **Export and import**
 
-- PDF via `@react-pdf/renderer` (selectable text, no rasterised pages), A4 or US Letter.
-- DOCX via `docx`.
-- JSON — a validated, portable backup that can be re-imported to continue editing.
+- **PDF** via `@react-pdf/renderer` (selectable text, A4 or US Letter), with embedded template metadata so any Clearline PDF can be re-imported losslessly like JSON.
+- **DOCX** via `docx` (strictly single-column native OpenXML).
+- **Markdown (`.md`)** and **standalone printable HTML (`.html`)**.
+- **JSON** — validated, portable backup including photo/QR media.
+- **Smart Import CV** — drag-and-drop or paste text from `.pdf` (Clearline lossless or external PDFs), `.docx`, `.json`, or `.txt` to auto-fill sections offline.
 
 ## What is and is not built
 
-Built and working today: the editor described above, 4 templates, live PDF preview, ATS checks,
-PDF/DOCX/JSON export, JSON import, local autosave, EN/ES output.
+Built and working today: the editor described above, 34 templates, live sticky PDF preview, ATS checks, PDF/DOCX/Markdown/HTML/JSON export, smart PDF/DOCX/JSON/text import, local autosave, multi-profile & snapshots, offline QR generator, and full EN/ES UI + CV output.
 
-Not built yet: multi-template gallery beyond the four listed, cloud sync or accounts (by design),
-and any server component. The README, `docs/`, and the code are the authority — if a feature is
-not in the list above, assume it is not there.
+Not built yet: cloud sync or accounts (by design) and any server component. The README, `docs/`, and the code are the authority — if a feature is not in the list above, assume it is not there.
 
 ## Privacy by design
 
@@ -133,29 +118,34 @@ source changes.
 
 ```
 src/
-  App.tsx                 editor UI, preview, export wiring
+  App.tsx                 editor UI, preview, modals, command palette, export wiring
   ats/lint.ts             31 ATS rules + suggestions
   data/model.ts           resume schema, defaults, sanitisation
+  data/cvParser.ts        smart client-side plain-text CV parser
+  data/resumeTools.ts     stats, text polisher, Markdown & HTML exporters
   data/validation.ts      email / phone / URL validation
-  data/uiText.ts          EN/ES interface strings
+  data/uiText.ts          complete EN/ES interface dictionary
   data/cvText.ts          CV-side headings, dates, labels
-  templates/registry.ts   template metadata and ordering
-  pdf/document.tsx        PDF document definition
+  templates/registry.ts   34 template definitions, structures, and color utilities
+  pdf/document.tsx        PDF document definition (with embedded template metadata)
+  pdf/embeddedData.ts     lossless PDF template metadata & external PDF text extractor
   pdf/generate.ts         PDF rendering
   pdf/preview.ts          preview rendering + page count
   docx/export.ts          DOCX generation
-  photo/profilePhoto.ts   local crop / recompress / Blob handling
+  docx/extractText.ts     zero-dependency DOCX text extractor
+  photo/profilePhoto.ts   local crop / recompress / QR canvas rendering
+  photo/qrCode.ts         zero-dependency offline QR code encoder
   store/resumeStore.ts    Zustand store with undo/redo
 docs/                     ATS spec, build prompt, decision log, privacy
-tests/                    Vitest suites (ATS, exports, model, pagination)
+tests/                    Vitest suites (ATS, exports, parser, QR, model, pagination)
 scripts/                  pdf.js asset copy, PDF spike
-public/                   static assets, pdf.js fonts, security headers
+public/                   static assets, logos, manifest, pdf.js fonts, security headers
 ```
 
 ## Verifying a change
 
 ```sh
-npm run test:quick     # 12 tests across 4 suites
+npm run test:quick     # 53 tests across 8 suites
 npm run build          # strict types + production bundle
 ```
 

@@ -1,0 +1,21 @@
+{
+  "name": "Clearline — ATS-friendly CV Builder",
+  "short_name": "Clearline",
+  "description": "Privacy-first, offline ATS-friendly CV builder with live PDF & DOCX export.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/logo-white.png",
+      "sizes": "770x690",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo-black.png",
+      "sizes": "770x690",
+      "type": "image/png"
+    }
+  ]
+}

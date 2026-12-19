@@ -4,6 +4,7 @@ import { formatDateRange } from '../data/cvText'
 import { groupSkills, sectionLabels, type ResumeData } from '../data/model'
 import { getResumeAccent, getTemplate, type TemplateTokens } from '../templates/registry'
 import { emailValidationError, normalizeHttpUrl, phoneValidationError } from '../data/validation'
+import { encodeEmbeddedResumePayload } from './embeddedData'
 
 Font.registerHyphenationCallback((word) => [word])
 
@@ -29,6 +30,8 @@ function getSectionHeading(data: ResumeData, key: string) {
   if (key.startsWith('custom:')) {
     return data.customSections.find((section) => section.id === key.slice(7))?.title ?? 'Additional Information'
   }
+  const customTitle = data.meta.sectionTitles?.[key]?.trim()
+  if (customTitle) return customTitle
   const label = sectionLabels[key as keyof typeof sectionLabels]
   return label?.[data.meta.cvLanguage] ?? key
 }
@@ -51,15 +54,21 @@ function formatSkill(skill: ResumeData['skills'][number]) {
   return skill.acronym.trim() ? `${skill.name.trim()} (${skill.acronym.trim()})` : skill.name.trim()
 }
 
+function effectiveBaseSizePt(template: TemplateTokens, fontScale: ResumeData['meta']['fontScale'] = 'standard') {
+  const delta = fontScale === 'small' ? -0.5 : fontScale === 'large' ? 0.5 : 0
+  return Math.min(11.5, Math.max(9.5, template.baseSizePt + delta))
+}
+
 function EntryBlock({ entry, template, data }: { entry: EntryLike; template: TemplateTokens; data: ResumeData }) {
   const titleLine = [cleanEntryText(entry.title), cleanEntryText(entry.organization)].filter(Boolean).join(' | ')
-  const dateRange = formatDateRange(entry.startDate, entry.endDate, entry.present, data.meta.cvLanguage)
+  const dateRange = formatDateRange(entry.startDate, entry.endDate, entry.present, data.meta.cvLanguage, data.meta.dateFormat)
+  const baseSizePt = effectiveBaseSizePt(template, data.meta.fontScale)
   const styles = StyleSheet.create({
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 5, gap: 12 },
-    title: { fontFamily: fontWeightFamily(template), fontSize: template.baseSizePt, flexGrow: 1, flexShrink: 1 },
-    date: { fontSize: template.baseSizePt - 0.5, color: '#444444', textAlign: 'right', flexShrink: 0 },
-    belowDate: { fontSize: template.baseSizePt - 0.5, color: '#444444', marginTop: 1 },
-    location: { fontSize: template.baseSizePt - 0.5, color: '#444444', marginTop: 1 },
+    title: { fontFamily: fontWeightFamily(template), fontSize: baseSizePt, flexGrow: 1, flexShrink: 1 },
+    date: { fontSize: baseSizePt - 0.5, color: '#444444', textAlign: 'right', flexShrink: 0 },
+    belowDate: { fontSize: baseSizePt - 0.5, color: '#444444', marginTop: 1 },
+    location: { fontSize: baseSizePt - 0.5, color: '#444444', marginTop: 1 },
     bullet: { marginLeft: 10, paddingLeft: 2, marginTop: 2 },
   })
 
@@ -85,12 +94,14 @@ function EntryBlock({ entry, template, data }: { entry: EntryLike; template: Tem
 function SectionBlock({ data, sectionKey, template }: { data: ResumeData; sectionKey: string; template: TemplateTokens }) {
   const headingText = getSectionHeading(data, sectionKey)
   const accent = getResumeAccent(data.meta.templateId, data.meta.accentColor)
+  const baseSizePt = effectiveBaseSizePt(template, data.meta.fontScale)
+  const sectionGap = data.meta.compactSpacing ? Math.max(6, Math.round(template.sectionGapPt * 0.72)) : template.sectionGapPt
   const styles = StyleSheet.create({
     heading: {
     fontFamily: fontWeightFamily(template),
-    fontSize: template.baseSizePt + 0.5,
+    fontSize: baseSizePt + 0.5,
     color: accent,
-    marginTop: template.sectionGapPt,
+    marginTop: sectionGap,
     marginBottom: 4,
     ...(template.headingStyle.includes('uppercase') ? { textTransform: 'uppercase' } : {}),
     ...(template.headingStyle.includes('rule') ? { borderBottomWidth: 0.7, borderBottomColor: accent, paddingBottom: 3 } : {}),
@@ -122,12 +133,12 @@ function SectionBlock({ data, sectionKey, template }: { data: ResumeData; sectio
   } else if (sectionKey === 'certificates') {
     content = data.certificates.map((certificate) => {
       const title = certificate.acronym.trim() ? `${certificate.name.trim()} (${certificate.acronym.trim()})` : certificate.name.trim()
-      const date = formatDateRange(certificate.date, '', false, data.meta.cvLanguage)
+      const date = formatDateRange(certificate.date, '', false, data.meta.cvLanguage, data.meta.dateFormat)
       const issuer = certificate.issuer.trim()
       const credential = [certificate.credential.trim(), certificate.url.trim()].filter(Boolean).join(' | ')
       return createElement(View, { key: certificate.id, style: { marginTop: 5 }, wrap: false },
         createElement(Text, { style: { fontFamily: fontWeightFamily(template) } }, [title, issuer].filter(Boolean).join(' | ')),
-        date ? createElement(Text, { style: { fontSize: template.baseSizePt - 0.5, color: '#444444' } }, date) : null,
+        date ? createElement(Text, { style: { fontSize: baseSizePt - 0.5, color: '#444444' } }, date) : null,
         credential ? createElement(Text, null, credential) : null,
       )
     })
@@ -136,7 +147,7 @@ function SectionBlock({ data, sectionKey, template }: { data: ResumeData; sectio
   } else if (sectionKey === 'awards') {
     content = data.awards.map((award) => createElement(View, { key: award.id, style: { marginTop: 5 }, wrap: false },
       createElement(Text, { style: { fontFamily: fontWeightFamily(template) } }, [award.name, award.issuer].filter(Boolean).join(' | ')),
-      award.date ? createElement(Text, { style: { fontSize: template.baseSizePt - 0.5, color: '#444444' } }, formatDateRange(award.date, '', false, data.meta.cvLanguage)) : null,
+      award.date ? createElement(Text, { style: { fontSize: baseSizePt - 0.5, color: '#444444' } }, formatDateRange(award.date, '', false, data.meta.cvLanguage, data.meta.dateFormat)) : null,
       award.details ? createElement(Text, null, award.details) : null,
     ))
   } else if (sectionKey.startsWith('custom:')) {
@@ -151,10 +162,25 @@ function SectionBlock({ data, sectionKey, template }: { data: ResumeData; sectio
   )
 }
 
-export function ResumePdfDocument({ data, photoDataUrl = '' }: { data: ResumeData; photoDataUrl?: string }) {
+export type CornerImagePosition = 'right' | 'left'
+
+export function ResumePdfDocument({
+  data,
+  photoDataUrl = '',
+  secondaryImageDataUrl = '',
+  secondaryImagePosition = 'right',
+}: {
+  data: ResumeData
+  photoDataUrl?: string
+  secondaryImageDataUrl?: string
+  secondaryImagePosition?: CornerImagePosition
+}) {
   const template = getTemplate(data.meta.templateId)
   const accent = getResumeAccent(data.meta.templateId, data.meta.accentColor)
-  const margin = (template.marginMm * 72) / 25.4
+  const baseSizePt = effectiveBaseSizePt(template, data.meta.fontScale)
+  const effectiveMarginMm = data.meta.compactSpacing ? Math.max(12, Math.round(template.marginMm * 0.85)) : template.marginMm
+  const margin = (effectiveMarginMm * 72) / 25.4
+  const effectiveLineHeight = data.meta.compactSpacing ? Math.max(1.12, Number((template.lineHeight - 0.06).toFixed(2))) : template.lineHeight
   const pageSize = data.meta.pageSize === 'A4' ? 'A4' : 'LETTER'
   const contactItems = getContactItems(data)
   const contactLine = contactItems.map((item) => item.text).join('  |  ')
@@ -169,8 +195,8 @@ export function ResumePdfDocument({ data, photoDataUrl = '' }: { data: ResumeDat
       paddingBottom: margin,
       paddingHorizontal: margin,
       fontFamily: template.fontFamily,
-      fontSize: template.baseSizePt,
-      lineHeight: template.lineHeight,
+      fontSize: baseSizePt,
+      lineHeight: effectiveLineHeight,
       color: '#151515',
       backgroundColor: '#FFFFFF',
     },
@@ -210,29 +236,112 @@ export function ResumePdfDocument({ data, photoDataUrl = '' }: { data: ResumeDat
     nameBlock: { marginTop: hasTopRule ? 5 : 0, marginBottom: 8 },
     headlineBlock: { marginTop: 2, marginBottom: 7 },
     contactBlock: { marginTop: hasHeadline ? 2 : 0, marginBottom: 9 },
+    headerBand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 10,
+    },
+    headerTitleGroup: {
+      flex: 1,
+      minWidth: 0,
+    },
+    headerMediaLeftPair: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexShrink: 0,
+    },
     photo: {
-      width: 79,
-      height: 105,
+      width: 68,
+      height: 90,
       objectFit: 'cover',
-      alignSelf: template.photoAlign === 'center' ? 'center' : template.photoAlign === 'right' ? 'flex-end' : 'flex-start',
-      marginBottom: 9,
+      flexShrink: 0,
+    },
+    secondaryImage: {
+      width: 68,
+      height: 68,
+      objectFit: 'contain',
+      flexShrink: 0,
     },
   })
   const activeKeys = data.meta.sectionOrder.filter((key) => data.meta.activeSections.includes(key))
   const keys = activeKeys.length ? activeKeys : data.meta.activeSections
+  const hasMedia = Boolean(photoDataUrl || secondaryImageDataUrl)
+  const embeddedKeywords = encodeEmbeddedResumePayload({
+    resume: data,
+    photoDataUrl,
+    secondaryImageDataUrl,
+    secondaryImagePosition,
+  })
+  const titleElements = [
+    data.basics.name.trim() ? createElement(View, { key: 'name', style: styles.nameBlock }, createElement(Text, { style: styles.name }, data.basics.name.trim())) : null,
+    data.basics.headline.trim() ? createElement(View, { key: 'headline', style: styles.headlineBlock }, createElement(Text, { style: styles.headline }, data.basics.headline.trim())) : null,
+    contactLine ? createElement(View, { key: 'contact', style: styles.contactBlock }, createElement(Text, { style: styles.contact }, ...contactItems.flatMap((item, index) => [
+      ...(index ? [createElement(Text, { key: `separator-${index}` }, '  |  ')] : []),
+      item.href ? createElement(Link, { key: `contact-${index}`, src: item.href, style: { color: '#444444', textDecoration: 'none' } }, item.text) : createElement(Text, { key: `contact-${index}` }, item.text),
+    ]))) : null,
+  ].filter(Boolean)
+
+  let headerNode: ReactNode = null
+  if (hasMedia) {
+    const titleGroup = createElement(View, { style: styles.headerTitleGroup }, ...titleElements)
+    if (photoDataUrl && secondaryImageDataUrl) {
+      headerNode = secondaryImagePosition === 'right'
+        ? createElement(
+          View,
+          { style: styles.headerBand, wrap: false },
+          createElement(Image, { src: photoDataUrl, style: styles.photo }),
+          titleGroup,
+          createElement(Image, { src: secondaryImageDataUrl, style: styles.secondaryImage }),
+        )
+        : createElement(
+          View,
+          { style: styles.headerBand, wrap: false },
+          createElement(
+            View,
+            { style: styles.headerMediaLeftPair },
+            createElement(Image, { src: photoDataUrl, style: styles.photo }),
+            createElement(Image, { src: secondaryImageDataUrl, style: styles.secondaryImage }),
+          ),
+          titleGroup,
+        )
+    } else if (photoDataUrl) {
+      headerNode = createElement(
+        View,
+        { style: styles.headerBand, wrap: false },
+        createElement(Image, { src: photoDataUrl, style: styles.photo }),
+        titleGroup,
+      )
+    } else {
+      headerNode = secondaryImagePosition === 'right'
+        ? createElement(
+          View,
+          { style: styles.headerBand, wrap: false },
+          titleGroup,
+          createElement(Image, { src: secondaryImageDataUrl, style: styles.secondaryImage }),
+        )
+        : createElement(
+          View,
+          { style: styles.headerBand, wrap: false },
+          createElement(Image, { src: secondaryImageDataUrl, style: styles.secondaryImage }),
+          titleGroup,
+        )
+    }
+  }
+
   return createElement(
     Document,
-    { title: data.basics.name.trim() ? `${data.basics.name.trim()} CV` : 'CV', author: data.basics.name.trim() || 'CV Builder', subject: `${template.name} CV template` },
+    {
+      title: data.basics.name.trim() ? `${data.basics.name.trim()} CV` : 'CV',
+      author: data.basics.name.trim() || 'CV Builder',
+      subject: `${template.name} CV template`,
+      keywords: embeddedKeywords,
+    },
     createElement(
       Page,
       { size: pageSize, style: styles.page, wrap: true },
-      photoDataUrl ? createElement(Image, { src: photoDataUrl, style: styles.photo }) : null,
-      data.basics.name.trim() ? createElement(View, { style: styles.nameBlock }, createElement(Text, { style: styles.name }, data.basics.name.trim())) : null,
-      data.basics.headline.trim() ? createElement(View, { style: styles.headlineBlock }, createElement(Text, { style: styles.headline }, data.basics.headline.trim())) : null,
-      contactLine ? createElement(View, { style: styles.contactBlock }, createElement(Text, { style: styles.contact }, ...contactItems.flatMap((item, index) => [
-        ...(index ? [createElement(Text, { key: `separator-${index}` }, '  |  ')] : []),
-        item.href ? createElement(Link, { key: `contact-${index}`, src: item.href, style: { color: '#444444', textDecoration: 'none' } }, item.text) : createElement(Text, { key: `contact-${index}` }, item.text),
-      ]))) : null,
+      hasMedia ? headerNode : titleElements,
       ...keys.map((key) => createElement(SectionBlock, { key, data, sectionKey: key, template })),
     ),
   )

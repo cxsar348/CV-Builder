@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { createEmptyResume, createEntry, createSampleResume } from '../../src/data/model'
+import { createEmptyResume, createEntry, createSampleResume, sectionLabels, type SectionKey } from '../../src/data/model'
 import { createResumePdf } from '../../src/pdf/generate'
 import { getTemplateOrder, templates } from '../../src/templates/registry'
 
@@ -60,8 +60,11 @@ describe('resume document layouts and pagination', () => {
       expect(pages.join('\n')).toContain(resume.basics.name)
       if (resume === typical) {
         const text = pages.join('\n').toLocaleUpperCase()
-        const expectedFirstSection = templateId === 'technical-ats' ? 'SKILLS' : 'PROFESSIONAL SUMMARY'
-        expect(text.indexOf(expectedFirstSection)).toBeGreaterThanOrEqual(0)
+        const firstKey = getTemplateOrder(templateId).find((key) => typical.meta.activeSections.includes(key)) as SectionKey | undefined
+        if (firstKey) {
+          const expectedFirstSection = sectionLabels[firstKey].en.toLocaleUpperCase()
+          expect(text.indexOf(expectedFirstSection)).toBeGreaterThanOrEqual(0)
+        }
         if (templateId === 'technical-ats') expect(text.indexOf('SKILLS')).toBeLessThan(text.indexOf('WORK EXPERIENCE'))
       }
       if (resume === long) expect(pages.join('\n')).toContain('Example 7.6.')

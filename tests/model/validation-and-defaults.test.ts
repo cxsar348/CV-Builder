@@ -51,8 +51,10 @@ describe('CV defaults and migration', () => {
     }
   })
 
-  it('offers four distinct template layouts', () => {
-    expect(templates.map((template) => template.id)).toEqual(['executive', 'modern-minimal', 'professional', 'technical-ats'])
-    expect(new Set(templates.map((template) => template.order)).size).toBe(4)
+  it('offers 34 distinct template layouts with unique IDs and varied structures', () => {
+    expect(templates.length).toBe(34)
+    expect(new Set(templates.map((template) => template.id)).size).toBe(34)
+    expect(templates.map((template) => template.id).slice(0, 4)).toEqual(['executive', 'modern-minimal', 'professional', 'technical-ats'])
+    expect(new Set(templates.map((template) => template.order)).size).toBe(10)
   })
 })
