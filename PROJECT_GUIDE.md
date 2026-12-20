@@ -37,18 +37,23 @@ The app is static and client-side. Resume data and an optional processed photo s
 | `src/styles.css` | Shared application styling, responsive layouts, focus styles, and popover placement. |
 | `src/coloris.css` | Locally bundled Coloris stylesheet, linked from `index.html` so the development CSP allows it. |
 | `src/data/model.ts` | Zod resume schema, defaults, sample content, migration helpers, section labels, and core model types. |
-| `src/data/uiText.ts` | Interface strings for reusable controls, keyed by interface locale. The current app is English-first; add translations here when adding localized control text. |
-| `src/data/cvText.ts` | CV-language dictionaries and shared date/entry formatting for English and Spanish exports. |
+| `src/data/uiText.ts` | Complete bilingual (English / Spanish) interface strings, keyed by interface locale. |
+| `src/data/cvText.ts` | CV-language dictionaries and shared date/entry formatting (`long`, `short`, `numeric`) for English and Spanish exports. |
+| `src/data/cvParser.ts` | Client-side plain-text CV parser for external PDF, DOCX, and pasted text imports. |
+| `src/data/resumeTools.ts` | Live word/bullet/scan-time stats, one-click text polisher, and Markdown/HTML exporters. |
 | `src/data/validation.ts` | Contact field validation and URL/phone normalization. |
 | `src/data/skillSuggestions.ts` | Curated local skill suggestion data. |
 | `src/store/resumeStore.ts` | Zustand state, update, undo/redo, and replacement operations. |
-| `src/templates/registry.ts` | Template definitions, layout ordering, legacy template migration, and accent-color parsing/contrast handling. |
-| `src/pdf/document.tsx` | Native-text PDF document layout. |
+| `src/templates/registry.ts` | 34 template definitions, 10 layout structures, legacy template migration, and accent-color parsing/contrast handling. |
+| `src/pdf/document.tsx` | Native-text PDF document layout with embedded template metadata. |
+| `src/pdf/embeddedData.ts` | Lossless PDF template metadata encode/decode and external PDF text extraction. |
 | `src/pdf/generate.ts` | Lazy PDF generation entry point. |
 | `src/pdf/preview.ts` | PDF.js rendering and extracted preview text. |
 | `src/docx/export.ts` | Native DOCX generation. |
+| `src/docx/extractText.ts` | Zero-dependency DOCX plain-text extractor. |
 | `src/ats/lint.ts` | ATS checks, explanations, and skill/category recommendations. |
-| `src/photo/profilePhoto.ts` and `src/photo/data.ts` | Local photo processing, validation, and conversion. |
+| `src/photo/profilePhoto.ts`, `src/photo/data.ts`, and `src/photo/qrCode.ts` | Local photo/corner-image processing, validation, and offline QR code generation. |
+| `public/` | Static assets, theme-aware logos (`logo-black.png`, `logo-white.png`), `manifest.webmanifest`, PDF.js fonts, and security headers. |
 | `tests/` | Model, export, PDF extraction, and pagination checks. |
 | `docs/ats-spec.md` | ATS requirements and prohibited document structures. |
 | `docs/BUILD_PROMPT.md` | Product architecture brief and resolved design decisions. |
